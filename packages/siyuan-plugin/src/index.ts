@@ -1,0 +1,153 @@
+/**
+ * WeMD 公众号排版 —— 思源笔记插件
+ *
+ * 复用 @wemd/core 的排版引擎：Markdown -> 微信公众号兼容的内联样式 HTML，
+ * 并内置多款公众号主题。支持在思源内预览、一键复制到公众号、复制 HTML 源码与导出文件。
+ */
+import { Plugin, showMessage, getFrontend, getAllEditor } from "siyuan";
+import "./index.scss";
+
+import { SettingUtils } from "./libs/setting-utils";
+import { exportMdContent } from "./api";
+import { convertMarkdownToWechat } from "./convert";
+import { builtInThemes, DEFAULT_THEME_ID, getThemeById } from "./themes";
+import { openPreviewDialog } from "./ui/preview";
+import { copyStyledHtml } from "./ui/clipboard";
+
+const STORAGE_NAME = "wemd-config";
+const ICON_ID = "iconWeMD";
+
+/**
+ * WeMD 图标（圆角方块 + 字母 W，颜色沿用思源主题变量）
+ */
+const ICON_SVG = `<symbol id="${ICON_ID}" viewBox="0 0 32 32">
+<path d="M5 4h22a1 1 0 0 1 1 1v22a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm2.2 6.4l3.4 12.2h2.7l2.7-8.2 2.7 8.2h2.7l3.4-12.2h-2.8l-2.1 8.1-2.6-8.1h-2.6l-2.6 8.1-2.1-8.1H7.2z"></path>
+</symbol>`;
+
+export default class WemdPlugin extends Plugin {
+    private isMobile = false;
+    private settingUtils: SettingUtils;
+
+    async onload() {
+        const frontEnd = getFrontend();
+        this.isMobile = frontEnd === "mobile" || frontEnd === "browser-mobile";
+
+        this.addIcons(ICON_SVG);
+
+        // 设置项：默认主题、代码块 Mac 窗口栏
+        this.settingUtils = new SettingUtils({
+            plugin: this,
+            name: STORAGE_NAME,
+        });
+        this.settingUtils.addItem({
+            key: "defaultTheme",
+            value: DEFAULT_THEME_ID,
+            type: "select",
+            title: this.i18n.settingDefaultTheme,
+            description: this.i18n.settingDefaultThemeDesc,
+            options: Object.fromEntries(
+                builtInThemes.map((theme) => [theme.id, theme.name]),
+            ),
+        });
+        this.settingUtils.addItem({
+            key: "showMacBar",
+            value: false,
+            type: "checkbox",
+            title: this.i18n.settingShowMacBar,
+            description: this.i18n.settingShowMacBarDesc,
+        });
+        this.settingUtils.addItem({
+            key: "hint",
+            value: "",
+            type: "hint",
+            title: this.i18n.hintTitle,
+            description: this.i18n.hintDesc,
+        });
+        await this.settingUtils.load();
+
+        // 命令：打开排版面板 / 复制到公众号
+        this.addCommand({
+            langKey: "openPanel",
+            callback: () => this.openPanel(),
+        });
+        this.addCommand({
+            langKey: "copyToWechat",
+            callback: () => this.copyCurrentDoc(),
+        });
+
+        console.log(this.i18n.helloPlugin);
+    }
+
+    onLayoutReady() {
+        this.addTopBar({
+            icon: ICON_ID,
+            title: this.i18n.addTopBarIcon,
+            position: "right",
+            callback: () => this.openPanel(),
+        });
+    }
+
+    async uninstall() {
+        await this.removeData(STORAGE_NAME).catch((error) => {
+            console.error(`[${this.name}] 清理配置失败:`, error);
+        });
+    }
+
+    /**
+     * 读取当前打开的文档，返回 Markdown 与标题。
+     */
+    private async getCurrentDoc(): Promise<{ markdown: string; title: string } | null> {
+        const editors = getAllEditor();
+        if (!editors || editors.length === 0) {
+            return null;
+        }
+        const rootID = (editors[0] as any)?.protyle?.block?.rootID;
+        if (!rootID) {
+            return null;
+        }
+        const res = await exportMdContent(rootID);
+        if (!res.ok || !res.data) {
+            return null;
+        }
+        const title =
+            (res.data.hPath || "").split("/").filter(Boolean).pop() || "WeMD";
+        return { markdown: res.data.content || "", title };
+    }
+
+    private getDefaultTheme(): string {
+        return this.settingUtils.get("defaultTheme") || DEFAULT_THEME_ID;
+    }
+
+    private getShowMacBar(): boolean {
+        return this.settingUtils.get("showMacBar") === true;
+    }
+
+    /**
+     * 打开排版预览面板。
+     */
+    private openPanel() {
+        openPreviewDialog({
+            i18n: this.i18n,
+            getCurrentDoc: () => this.getCurrentDoc(),
+            getDefaultTheme: () => this.getDefaultTheme(),
+            getShowMacBar: () => this.getShowMacBar(),
+        });
+    }
+
+    /**
+     * 使用默认主题直接复制当前文档到微信公众号。
+     */
+    private async copyCurrentDoc() {
+        const doc = await this.getCurrentDoc();
+        if (!doc) {
+            showMessage(this.i18n.noDoc);
+            return;
+        }
+        const theme = getThemeById(this.getDefaultTheme());
+        const { html } = convertMarkdownToWechat(doc.markdown, theme.css, {
+            showMacBar: this.getShowMacBar(),
+        });
+        const ok = await copyStyledHtml(html);
+        showMessage(ok ? this.i18n.copiedWechat : this.i18n.copyFailed);
+    }
+}

@@ -1,0 +1,55 @@
+/* WeMD 公众号排版插件样式 */
+
+.wemd-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.wemd-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.wemd-toolbar__label {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.wemd-macbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.wemd-preview {
+    flex: 1;
+    min-height: 480px;
+    border: 1px solid var(--b3-border-color);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #ffffff;
+}
+
+.wemd-preview-iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #ffffff;
+}
+
+.wemd-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    flex-shrink: 0;
+}
