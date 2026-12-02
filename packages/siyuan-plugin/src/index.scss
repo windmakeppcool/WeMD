@@ -12,6 +12,12 @@
     box-sizing: border-box;
 }
 
+.wemd-panel .block__icons .block__logo svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+}
+
 .wemd-toolbar {
     display: flex;
     align-items: center;

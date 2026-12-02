@@ -6,6 +6,7 @@
  */
 import { Plugin, showMessage, getFrontend, getActiveEditor, getAllEditor } from "siyuan";
 import "./index.scss";
+import brandIcon from "../../../apps/web/public/favicon-dark.svg?raw";
 
 import { SettingUtils } from "./libs/setting-utils";
 import { exportMdContent } from "./api";
@@ -20,11 +21,9 @@ const ICON_ID = "iconWeMD";
 const DOCK_TYPE = "wemd-preview";
 
 /**
- * WeMD 图标（圆角方块 + 字母 W，颜色沿用思源主题变量）
+ * 直接复用 README 的品牌图标，注册为思源工具栏和 Dock 共用的 symbol。
  */
-const ICON_SVG = `<symbol id="${ICON_ID}" viewBox="0 0 32 32">
-<path d="M5 4h22a1 1 0 0 1 1 1v22a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm2.2 6.4l3.4 12.2h2.7l2.7-8.2 2.7 8.2h2.7l3.4-12.2h-2.8l-2.1 8.1-2.6-8.1h-2.6l-2.6 8.1-2.1-8.1H7.2z"></path>
-</symbol>`;
+const ICON_SVG = `<symbol id="${ICON_ID}" viewBox="0 0 200 200">${brandIcon}</symbol>`;
 
 export default class WemdPlugin extends Plugin {
     private isMobile = false;
@@ -124,15 +123,6 @@ export default class WemdPlugin extends Plugin {
         });
 
         console.log(this.i18n.helloPlugin);
-    }
-
-    onLayoutReady() {
-        this.addTopBar({
-            icon: ICON_ID,
-            title: this.i18n.addTopBarIcon,
-            position: "right",
-            callback: () => this.openPanel(),
-        });
     }
 
     onunload() {
