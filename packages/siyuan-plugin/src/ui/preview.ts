@@ -1,9 +1,9 @@
 /**
  * 公众号排版预览面板
  *
- * 以 Dialog 形式展示：主题选择 + 预览（iframe 隔离思源全局样式）+ 复制/导出操作。
+ * 在思源 Dock 内展示：主题选择 + 预览（iframe 隔离思源全局样式）+ 复制/导出操作。
  */
-import { Dialog, showMessage } from "siyuan";
+import { showMessage } from "siyuan";
 import { convertMarkdownToWechat, wrapHtmlDocument } from "../convert";
 import { builtInThemes } from "../themes";
 import { copyStyledHtml, copyPlainText } from "./clipboard";
@@ -26,17 +26,15 @@ interface PreviewState {
     styledHtml: string;
 }
 
-export function openPreviewDialog(host: PreviewHost): void {
+export function mountPreview(element: Element, host: PreviewHost): () => void {
     const i18n = host.i18n;
-    const isNarrow = window.innerWidth < 768;
 
     const themeOptions = builtInThemes
         .map((theme) => `<option value="${theme.id}">${theme.name}</option>`)
         .join("");
 
-    const dialog = new Dialog({
-        title: i18n.previewTitle,
-        content: `<div class="b3-dialog__content wemd-panel">
+    element.innerHTML = `<div class="wemd-panel">
+    <div class="block__icons"><span class="block__logo"><svg><use xlink:href="#iconWeMD"></use></svg>${i18n.previewTitle}</span></div>
     <div class="wemd-toolbar">
         <span class="wemd-toolbar__label">${i18n.theme}</span>
         <select class="b3-select wemd-theme-select">${themeOptions}</select>
@@ -61,13 +59,10 @@ export function openPreviewDialog(host: PreviewHost): void {
         <button class="b3-button b3-button--outline wemd-copy-html">${i18n.copyHtml}</button>
         <button class="b3-button b3-button--outline wemd-download">${i18n.downloadHtml}</button>
     </div>
-</div>`,
-        width: isNarrow ? "94vw" : "880px",
-        height: "92vh",
-    });
+</div>`;
 
     const $ = <T extends HTMLElement>(selector: string) =>
-        dialog.element.querySelector(selector) as T;
+        element.querySelector(selector) as T;
 
     const themeSelect = $<HTMLSelectElement>(".wemd-theme-select");
     const macBarInput = $<HTMLInputElement>(".wemd-macbar-input");
@@ -85,11 +80,15 @@ export function openPreviewDialog(host: PreviewHost): void {
     macBarInput.checked = host.getShowMacBar();
 
     let state: PreviewState | null = null;
+    let revision = 0;
 
     const renderPreview = async () => {
+        const currentRevision = ++revision;
+        state = null;
         const doc = await host.getCurrentDoc();
+        if (currentRevision !== revision) return;
         if (!doc) {
-            showMessage(i18n.noDoc);
+            iframe.srcdoc = i18n.noDoc;
             return;
         }
         const themeCss = host.getThemeCss(themeSelect.value);
@@ -159,6 +158,6 @@ export function openPreviewDialog(host: PreviewHost): void {
         showMessage(i18n.downloadedHtml);
     });
 
-    // 打开面板即渲染一次
-    void renderPreview();
+    // Dock 可见时由宿主触发首次渲染；收起时不必转换正文。
+    return () => { void renderPreview(); };
 }

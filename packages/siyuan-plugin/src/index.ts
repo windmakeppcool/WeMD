@@ -11,11 +11,12 @@ import { SettingUtils } from "./libs/setting-utils";
 import { exportMdContent } from "./api";
 import { convertMarkdownToWechat } from "./convert";
 import { builtInThemes, DEFAULT_THEME_ID, getThemeById } from "./themes";
-import { openPreviewDialog } from "./ui/preview";
+import { mountPreview } from "./ui/preview";
 import { copyStyledHtml } from "./ui/clipboard";
 
 const STORAGE_NAME = "wemd-config";
 const ICON_ID = "iconWeMD";
+const DOCK_TYPE = "wemd-preview";
 
 /**
  * WeMD 图标（圆角方块 + 字母 W，颜色沿用思源主题变量）
@@ -27,6 +28,10 @@ const ICON_SVG = `<symbol id="${ICON_ID}" viewBox="0 0 32 32">
 export default class WemdPlugin extends Plugin {
     private isMobile = false;
     private settingUtils: SettingUtils;
+    private previewRootID?: string;
+    private refreshPreview?: () => void;
+    private dockElement?: Element;
+    private dockVisibility?: IntersectionObserver;
 
     async onload() {
         const frontEnd = getFrontend();
@@ -71,7 +76,44 @@ export default class WemdPlugin extends Plugin {
             title: this.i18n.hintTitle,
             description: this.i18n.hintDesc,
         });
-        await this.settingUtils.load();
+        const settingsReady = this.settingUtils.load();
+        const plugin = this;
+        this.addDock({
+            type: DOCK_TYPE,
+            config: {
+                position: "RightTop", size: { width: 450, height: 0 },
+                icon: ICON_ID, title: this.i18n.previewTitle,
+            },
+            data: {},
+            init() {
+                const element = this.element;
+                plugin.dockElement = element;
+                void settingsReady.then(() => {
+                    if (plugin.dockElement !== element) return;
+                    plugin.previewRootID ??= plugin.getCurrentRootId();
+                    plugin.refreshPreview = mountPreview(element, {
+                        i18n: plugin.i18n,
+                        getCurrentDoc: () => plugin.getCurrentDoc(plugin.previewRootID),
+                        getThemeCss: (id) => plugin.getThemeCss(id),
+                        getDefaultTheme: () => plugin.getDefaultTheme(),
+                        getShowMacBar: () => plugin.getShowMacBar(),
+                    });
+                    plugin.dockVisibility = new IntersectionObserver(([entry]) => {
+                        if (entry.isIntersecting) plugin.refreshPreview?.();
+                    });
+                    plugin.dockVisibility.observe(element);
+                });
+            },
+            update() { plugin.selectPreviewDoc(plugin.getCurrentRootId()); },
+            destroy() {
+                if (plugin.dockElement !== this.element) return;
+                plugin.dockVisibility?.disconnect();
+                plugin.dockElement = undefined;
+                plugin.refreshPreview = undefined;
+            },
+        });
+        this.eventBus.on("switch-protyle", this.onSwitchDoc);
+        await settingsReady;
 
         // 命令：打开排版面板 / 复制到公众号
         this.addCommand({
@@ -93,6 +135,23 @@ export default class WemdPlugin extends Plugin {
             position: "right",
             callback: () => this.openPanel(),
         });
+    }
+
+    onunload() {
+        this.eventBus.off("switch-protyle", this.onSwitchDoc);
+        this.dockVisibility?.disconnect();
+        this.dockElement = undefined;
+        this.refreshPreview = undefined;
+    }
+
+    private onSwitchDoc = (event: CustomEvent) => {
+        this.selectPreviewDoc(event.detail.protyle?.block?.rootID);
+    };
+
+    private selectPreviewDoc(rootID?: string) {
+        if (!rootID || this.previewRootID === rootID) return;
+        this.previewRootID = rootID;
+        if (this.dockElement?.getClientRects().length) this.refreshPreview?.();
     }
 
     async uninstall() {
@@ -147,14 +206,22 @@ export default class WemdPlugin extends Plugin {
      * 打开排版预览面板。
      */
     private openPanel() {
-        const rootID = this.getCurrentRootId();
-        openPreviewDialog({
-            i18n: this.i18n,
-            getCurrentDoc: () => this.getCurrentDoc(rootID),
-            getThemeCss: (id) => this.getThemeCss(id),
-            getDefaultTheme: () => this.getDefaultTheme(),
-            getShowMacBar: () => this.getShowMacBar(),
-        });
+        this.selectPreviewDoc(this.getCurrentRootId());
+        const type = `${this.name}${DOCK_TYPE}`;
+        if (this.isMobile) {
+            const tab = document.querySelector(`[data-type="sidebar-${type}-tab"]`);
+            const sidebar = tab?.closest<HTMLElement>(".side-panel");
+            if (sidebar) {
+                sidebar.style.transform = "translateX(0px)";
+                sidebar.firstElementChild?.dispatchEvent(new CustomEvent("click", { detail: type }));
+            }
+            return;
+        }
+        // 查找实际停靠位置，尊重用户在思源中拖动面板后的布局。
+        const layout = window.siyuan.layout;
+        const dock = [layout?.rightDock, layout?.leftDock, layout?.bottomDock]
+            .find(item => item?.data[type]);
+        dock?.toggleModel(type, true);
     }
 
     /**

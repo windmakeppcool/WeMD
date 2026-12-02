@@ -17,7 +17,8 @@ Windows 若缺少符号链接权限，可启用系统开发者模式或使用包
 
 ## 修改入口
 
-- **当前文档**：`src/index.ts` 在触发操作时取得活动编辑器的 `protyle.block.rootID`。面板持有这个 ID，刷新重新读取同一篇文档；直接复制命令每次重新取 ID。不要将 `getAllEditor()` 的数组顺序当成标签激活顺序。
+- **右侧面板**：在 `src/index.ts` 的 `onload()` 首次 `await` 之前用 `addDock` 注册 `RightTop`。侧栏图标、顶栏和命令共用同一个 Dock。`src/ui/preview.ts` 挂载到宿主提供的元素，不创建 Dialog。手机端使用原生侧栏，不强行左右分屏。
+- **当前文档**：取活动编辑器的 `protyle.block.rootID`，通过 `switch-protyle` 跟随切换。面板获得焦点不改变来源；“刷新”重新读取该笔记的最新正文，直接复制命令独立定位活动笔记。不要将 `getAllEditor()` 的数组顺序当成标签激活顺序。
 - **标题与正文**：`src/api.ts` 调用 `/api/export/exportMdContent`。排版请求传 `yfm: false`，避免内核附加的 YAML 被 Markdown 当作标题；HTML 文档标题取自返回的 `hPath`。不要按字段名称全局删除正文里的 `title:` 或 `date:`。
 - **主题与自定义 CSS**：`src/themes.ts` 组合内置样式，`src/index.ts` 的 `getThemeCss` 在其后追加设置中保存的 CSS。使用 `#wemd` 限定正文，如 `#wemd h2 { color: #27696a; }`。`src/convert.ts` 调用核心引擎内联样式，供复制、预览、下载共用。公众号不一定保留媒体查询等无法内联的规则。
 - **手机预览**：`src/ui/preview.ts` 只切换 iframe 外部的布局类；宽度在 `src/index.scss` 中定义，对齐 `apps/web/src/components/Preview/MarkdownPreview.css` 的 402px 画布。预览窄于 402px 时跟随容器；切勿把模拟宽度写进导出正文。
@@ -25,7 +26,7 @@ Windows 若缺少符号链接权限，可启用系统开发者模式或使用包
 
 ## 宿主验收
 
-1. 同时打开 A、B，激活 B，从顶栏打开面板。预览和刷新均应显示 B；关闭面板，切回 A，运行直接复制命令，应得到 A。再用左右分屏重复。
+1. 同时打开 A、B，激活 B，从顶栏打开排版预览，应在右侧显示 B，左侧编辑器仍可输入。切回 A，预览应跟随；编辑 A 后点击“刷新”应读取改动。重复执行打开命令不应产生第二个面板，收起后可从侧栏图标重新打开。
 2. 使用思源导出时会带 `title/date/lastmod` 的笔记。预览和复制结果不应出现自动附加的字段；正文中刻意写的 `date:` 或分隔线应保留。
 3. 在插件设置保存 `#wemd h2 { color: #27696a; }`。用含二级标题的笔记检查预览、两种复制、下载 HTML；重开插件后规则仍应存在，清空并确认后应恢复内置主题。
 4. 宽屏打开面板，默认应为居中的手机宽度；关闭“公众号手机预览”后应填满预览区。切换前后复制的 HTML 应一致。缩窄窗口检查按钮及画布不横向溢出。
