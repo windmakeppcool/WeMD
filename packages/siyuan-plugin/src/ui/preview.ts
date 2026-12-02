@@ -5,7 +5,7 @@
  */
 import { Dialog, showMessage } from "siyuan";
 import { convertMarkdownToWechat, wrapHtmlDocument } from "../convert";
-import { builtInThemes, getThemeById } from "../themes";
+import { builtInThemes } from "../themes";
 import { copyStyledHtml, copyPlainText } from "./clipboard";
 
 export interface PreviewHost {
@@ -14,6 +14,7 @@ export interface PreviewHost {
     getCurrentDoc: () => Promise<{ markdown: string; title: string } | null>;
     /** 默认主题 id */
     getDefaultTheme: () => string;
+    getThemeCss: (id: string) => string;
     /** 是否显示代码块 Mac 窗口栏 */
     getShowMacBar: () => boolean;
 }
@@ -43,12 +44,16 @@ export function openPreviewDialog(host: PreviewHost): void {
             <input type="checkbox" class="b3-switch wemd-macbar-input" />
             <span>${i18n.showMacBar}</span>
         </label>
+        <label class="wemd-macbar">
+            <input type="checkbox" class="b3-switch wemd-mobile-input" checked />
+            <span>${i18n.mobilePreview}</span>
+        </label>
         <span class="fn__flex-1"></span>
         <button class="b3-button b3-button--outline wemd-refresh">
             <svg><use xlink:href="#iconRefresh"></use></svg>${i18n.refresh}
         </button>
     </div>
-    <div class="wemd-preview">
+    <div class="wemd-preview wemd-preview--mobile">
         <iframe class="wemd-preview-iframe" sandbox="allow-same-origin"></iframe>
     </div>
     <div class="wemd-actions">
@@ -71,6 +76,10 @@ export function openPreviewDialog(host: PreviewHost): void {
     const copyHtmlBtn = $<HTMLButtonElement>(".wemd-copy-html");
     const downloadBtn = $<HTMLButtonElement>(".wemd-download");
     const iframe = $<HTMLIFrameElement>(".wemd-preview-iframe");
+    const mobileInput = $<HTMLInputElement>(".wemd-mobile-input");
+    mobileInput.addEventListener("change", () => {
+        iframe.parentElement.classList.toggle("wemd-preview--mobile", mobileInput.checked);
+    });
 
     themeSelect.value = host.getDefaultTheme();
     macBarInput.checked = host.getShowMacBar();
@@ -83,17 +92,17 @@ export function openPreviewDialog(host: PreviewHost): void {
             showMessage(i18n.noDoc);
             return;
         }
-        const theme = getThemeById(themeSelect.value);
-        const { html } = convertMarkdownToWechat(doc.markdown, theme.css, {
+        const themeCss = host.getThemeCss(themeSelect.value);
+        const { html } = convertMarkdownToWechat(doc.markdown, themeCss, {
             showMacBar: macBarInput.checked,
         });
         state = {
             markdown: doc.markdown,
             title: doc.title,
-            themeCss: theme.css,
+            themeCss,
             styledHtml: html,
         };
-        iframe.srcdoc = wrapHtmlDocument(doc.title, html, theme.css);
+        iframe.srcdoc = wrapHtmlDocument(doc.title, html, themeCss);
     };
 
     const ensureRendered = async (): Promise<PreviewState | null> => {

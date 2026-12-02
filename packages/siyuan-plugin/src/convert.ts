@@ -61,14 +61,14 @@ export function wrapHtmlDocument(
   extraCss = "",
 ): string {
   const styleTag = extraCss
-    ? `<style>\n${extraCss}\nhtml,body{margin:0;padding:0;background:#ffffff;}\nbody{padding:24px 16px;box-sizing:border-box;}\n</style>`
+    ? `<style>\n${extraCss.replace(/<\/style/gi, "<\\/style")}\nhtml,body{margin:0;padding:0;background:#ffffff;}\nbody{padding:24px 16px;box-sizing:border-box;}\n</style>`
     : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${title}</title>
+<title>${title.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</title>
 ${styleTag}
 </head>
 <body style="margin:0;background:#ffffff;">

@@ -1,0 +1,31 @@
+# WeMD 思源插件维护指引
+
+本插件沿用 [plugin-sample-vite 的开发流程](https://github.com/frostime/plugin-sample-vite/blob/main/README.zh-CN.md)，但排版引擎直接来自工作区的 `packages/core/src/index.ts`。`siyuan` 由宿主提供；单独打开 `dist/index.js` 不是有效的插件测试。
+
+## 本地开发
+
+在仓库根目录执行 `pnpm install`。以下命令也从根目录运行：
+
+| 命令                                         | 用途                                                             |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| `pnpm --filter siyuan-plugin-wemd check`     | 检查插件与 Vite 配置的 TypeScript 类型                           |
+| `pnpm --filter siyuan-plugin-wemd dev`       | 监听源码并生成插件目录 `dev/`                                    |
+| `pnpm --filter siyuan-plugin-wemd make-link` | 将开发目录链接到所选思源工作空间，仅在确认目标后执行             |
+| `pnpm --filter siyuan-plugin-wemd build`     | 重新生成 `packages/siyuan-plugin/dist/` 和同目录的 `package.zip` |
+
+Windows 若缺少符号链接权限，可启用系统开发者模式或使用包内 `make-link-win` 脚本。不要手改 `dist/`，也不要在未确认目标的情况下安装到用户的笔记空间。
+
+## 修改入口
+
+- **当前文档**：`src/index.ts` 在触发操作时取得活动编辑器的 `protyle.block.rootID`。面板持有这个 ID，刷新重新读取同一篇文档；直接复制命令每次重新取 ID。不要将 `getAllEditor()` 的数组顺序当成标签激活顺序。
+- **标题与正文**：`src/api.ts` 调用 `/api/export/exportMdContent`。排版请求传 `yfm: false`，避免内核附加的 YAML 被 Markdown 当作标题；HTML 文档标题取自返回的 `hPath`。不要按字段名称全局删除正文里的 `title:` 或 `date:`。
+- **主题与自定义 CSS**：`src/themes.ts` 组合内置样式，`src/index.ts` 的 `getThemeCss` 在其后追加设置中保存的 CSS。使用 `#wemd` 限定正文，如 `#wemd h2 { color: #27696a; }`。`src/convert.ts` 调用核心引擎内联样式，供复制、预览、下载共用。公众号不一定保留媒体查询等无法内联的规则。
+- **手机预览**：`src/ui/preview.ts` 只切换 iframe 外部的布局类；宽度在 `src/index.scss` 中定义，对齐 `apps/web/src/components/Preview/MarkdownPreview.css` 的 402px 画布。预览窄于 402px 时跟随容器；切勿把模拟宽度写进导出正文。
+- **设置与文案**：用现有 `SettingUtils` 注册持久化设置，同时更新 `public/i18n/zh-CN.json` 和 `en.json`。除非要改变框架行为，否则无需改 `src/libs/` 或同步整个上游模板。
+
+## 宿主验收
+
+1. 同时打开 A、B，激活 B，从顶栏打开面板。预览和刷新均应显示 B；关闭面板，切回 A，运行直接复制命令，应得到 A。再用左右分屏重复。
+2. 使用思源导出时会带 `title/date/lastmod` 的笔记。预览和复制结果不应出现自动附加的字段；正文中刻意写的 `date:` 或分隔线应保留。
+3. 在插件设置保存 `#wemd h2 { color: #27696a; }`。用含二级标题的笔记检查预览、两种复制、下载 HTML；重开插件后规则仍应存在，清空并确认后应恢复内置主题。
+4. 宽屏打开面板，默认应为居中的手机宽度；关闭“公众号手机预览”后应填满预览区。切换前后复制的 HTML 应一致。缩窄窗口检查按钮及画布不横向溢出。

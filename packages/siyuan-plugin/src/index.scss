@@ -32,7 +32,7 @@
 
 .wemd-preview {
     flex: 1;
-    min-height: 480px;
+    min-height: 0;
     border: 1px solid var(--b3-border-color);
     border-radius: 6px;
     overflow: hidden;
@@ -52,4 +52,14 @@
     gap: 8px;
     justify-content: flex-end;
     flex-shrink: 0;
+    flex-wrap: wrap;
+}
+
+.wemd-preview--mobile {
+    background: var(--b3-theme-background-light);
+}
+
+.wemd-preview--mobile .wemd-preview-iframe {
+    width: min(100%, 402px);
+    margin-inline: auto;
 }

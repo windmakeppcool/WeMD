@@ -4,7 +4,7 @@
  * 复用 @wemd/core 的排版引擎：Markdown -> 微信公众号兼容的内联样式 HTML，
  * 并内置多款公众号主题。支持在思源内预览、一键复制到公众号、复制 HTML 源码与导出文件。
  */
-import { Plugin, showMessage, getFrontend, getAllEditor } from "siyuan";
+import { Plugin, showMessage, getFrontend, getActiveEditor, getAllEditor } from "siyuan";
 import "./index.scss";
 
 import { SettingUtils } from "./libs/setting-utils";
@@ -57,6 +57,14 @@ export default class WemdPlugin extends Plugin {
             description: this.i18n.settingShowMacBarDesc,
         });
         this.settingUtils.addItem({
+            key: "customCss",
+            value: "",
+            type: "textarea",
+            direction: "column",
+            title: this.i18n.customCss,
+            description: this.i18n.customCssDesc,
+        });
+        this.settingUtils.addItem({
             key: "hint",
             value: "",
             type: "hint",
@@ -96,16 +104,25 @@ export default class WemdPlugin extends Plugin {
     /**
      * 读取当前打开的文档，返回 Markdown 与标题。
      */
-    private async getCurrentDoc(): Promise<{ markdown: string; title: string } | null> {
-        const editors = getAllEditor();
-        if (!editors || editors.length === 0) {
-            return null;
+    private getCurrentRootId(): string | undefined {
+        if (typeof getActiveEditor === "function") {
+            return getActiveEditor()?.protyle?.block?.rootID;
         }
-        const rootID = (editors[0] as any)?.protyle?.block?.rootID;
+        // 旧版思源没有 getActiveEditor；分屏时不能仅凭编辑器顺序判断。
+        const visible = (getAllEditor?.() ?? []).filter(({ protyle }) =>
+            protyle.element.getClientRects().length > 0);
+        const anchor = window.getSelection()?.anchorNode;
+        const active = visible.find(({ protyle }) => anchor && protyle.element.contains(anchor))
+            ?? visible.find(({ protyle }) => protyle.element.closest(".layout__wnd--active"))
+            ?? (visible.length === 1 ? visible[0] : undefined);
+        return active?.protyle.block.rootID;
+    }
+
+    private async getCurrentDoc(rootID: string | undefined): Promise<{ markdown: string; title: string } | null> {
         if (!rootID) {
             return null;
         }
-        const res = await exportMdContent(rootID);
+        const res = await exportMdContent(rootID, { yfm: false });
         if (!res.ok || !res.data) {
             return null;
         }
@@ -118,6 +135,10 @@ export default class WemdPlugin extends Plugin {
         return this.settingUtils.get("defaultTheme") || DEFAULT_THEME_ID;
     }
 
+    private getThemeCss(id: string): string {
+        return `${getThemeById(id).css}\n${this.settingUtils.get("customCss") || ""}`;
+    }
+
     private getShowMacBar(): boolean {
         return this.settingUtils.get("showMacBar") === true;
     }
@@ -126,9 +147,11 @@ export default class WemdPlugin extends Plugin {
      * 打开排版预览面板。
      */
     private openPanel() {
+        const rootID = this.getCurrentRootId();
         openPreviewDialog({
             i18n: this.i18n,
-            getCurrentDoc: () => this.getCurrentDoc(),
+            getCurrentDoc: () => this.getCurrentDoc(rootID),
+            getThemeCss: (id) => this.getThemeCss(id),
             getDefaultTheme: () => this.getDefaultTheme(),
             getShowMacBar: () => this.getShowMacBar(),
         });
@@ -138,13 +161,12 @@ export default class WemdPlugin extends Plugin {
      * 使用默认主题直接复制当前文档到微信公众号。
      */
     private async copyCurrentDoc() {
-        const doc = await this.getCurrentDoc();
+        const doc = await this.getCurrentDoc(this.getCurrentRootId());
         if (!doc) {
             showMessage(this.i18n.noDoc);
             return;
         }
-        const theme = getThemeById(this.getDefaultTheme());
-        const { html } = convertMarkdownToWechat(doc.markdown, theme.css, {
+        const { html } = convertMarkdownToWechat(doc.markdown, this.getThemeCss(this.getDefaultTheme()), {
             showMacBar: this.getShowMacBar(),
         });
         const ok = await copyStyledHtml(html);
