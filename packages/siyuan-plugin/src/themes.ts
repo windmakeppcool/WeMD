@@ -96,6 +96,6 @@ export const builtInThemes: WemdTheme[] = [
 
 export const DEFAULT_THEME_ID = builtInThemes[0].id;
 
-export function getThemeById(id: string | undefined): WemdTheme {
-  return builtInThemes.find((theme) => theme.id === id) ?? builtInThemes[0];
+export function getThemeById(id: string | undefined, custom: WemdTheme[] = []): WemdTheme {
+  return builtInThemes.find((theme) => theme.id === id) ?? custom.find((theme) => theme.id === id) ?? builtInThemes[0];
 }

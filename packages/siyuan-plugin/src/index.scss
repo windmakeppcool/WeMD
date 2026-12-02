@@ -25,6 +25,24 @@
     opacity: 0.7;
 }
 
+.wemd-theme-editor summary {
+    cursor: pointer;
+}
+
+.wemd-theme-fields {
+    display: grid;
+    gap: 6px;
+    margin: 4px 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.wemd-theme-fields textarea {
+    font-family: monospace;
+    resize: vertical;
+}
+
 .wemd-macbar {
     display: flex;
     align-items: center;

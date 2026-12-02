@@ -10,11 +10,12 @@ import "./index.scss";
 import { SettingUtils } from "./libs/setting-utils";
 import { exportMdContent } from "./api";
 import { convertMarkdownToWechat } from "./convert";
-import { builtInThemes, DEFAULT_THEME_ID, getThemeById } from "./themes";
+import { builtInThemes, DEFAULT_THEME_ID, getThemeById, type WemdTheme } from "./themes";
 import { mountPreview } from "./ui/preview";
 import { copyStyledHtml } from "./ui/clipboard";
 
 const STORAGE_NAME = "wemd-config";
+const THEMES_FILE = "wemd-themes.json";
 const ICON_ID = "iconWeMD";
 const DOCK_TYPE = "wemd-preview";
 
@@ -28,6 +29,7 @@ const ICON_SVG = `<symbol id="${ICON_ID}" viewBox="0 0 32 32">
 export default class WemdPlugin extends Plugin {
     private isMobile = false;
     private settingUtils: SettingUtils;
+    private customThemes: WemdTheme[] = [];
     private previewRootID?: string;
     private refreshPreview?: () => void;
     private dockElement?: Element;
@@ -43,6 +45,7 @@ export default class WemdPlugin extends Plugin {
         this.settingUtils = new SettingUtils({
             plugin: this,
             name: STORAGE_NAME,
+            callback: () => this.refreshPreview?.(),
         });
         this.settingUtils.addItem({
             key: "defaultTheme",
@@ -62,21 +65,13 @@ export default class WemdPlugin extends Plugin {
             description: this.i18n.settingShowMacBarDesc,
         });
         this.settingUtils.addItem({
-            key: "customCss",
-            value: "",
-            type: "textarea",
-            direction: "column",
-            title: this.i18n.customCss,
-            description: this.i18n.customCssDesc,
-        });
-        this.settingUtils.addItem({
             key: "hint",
             value: "",
             type: "hint",
             title: this.i18n.hintTitle,
             description: this.i18n.hintDesc,
         });
-        const settingsReady = this.settingUtils.load();
+        const settingsReady = this.loadThemes();
         const plugin = this;
         this.addDock({
             type: DOCK_TYPE,
@@ -95,6 +90,9 @@ export default class WemdPlugin extends Plugin {
                         i18n: plugin.i18n,
                         getCurrentDoc: () => plugin.getCurrentDoc(plugin.previewRootID),
                         getThemeCss: (id) => plugin.getThemeCss(id),
+                        getThemes: () => [...builtInThemes, ...plugin.customThemes],
+                        saveThemes: (themes, selected) => plugin.saveThemes(themes, selected),
+                        selectTheme: (id) => plugin.settingUtils.setAndSave("defaultTheme", id),
                         getDefaultTheme: () => plugin.getDefaultTheme(),
                         getShowMacBar: () => plugin.getShowMacBar(),
                     });
@@ -191,11 +189,41 @@ export default class WemdPlugin extends Plugin {
     }
 
     private getDefaultTheme(): string {
-        return this.settingUtils.get("defaultTheme") || DEFAULT_THEME_ID;
+        return getThemeById(this.settingUtils.get("defaultTheme"), this.customThemes).id;
     }
 
     private getThemeCss(id: string): string {
-        return `${getThemeById(id).css}\n${this.settingUtils.get("customCss") || ""}`;
+        return getThemeById(id, this.customThemes).css;
+    }
+
+    private updateThemeSetting() {
+        const select = this.settingUtils.getElement("defaultTheme") as HTMLSelectElement;
+        select.replaceChildren(...[...builtInThemes, ...this.customThemes].map(t => new Option(t.name, t.id)));
+        select.value = this.getDefaultTheme();
+    }
+
+    private async loadThemes() {
+        const [config, stored] = await Promise.all([this.settingUtils.load(), this.loadData(THEMES_FILE)]);
+        this.customThemes = Array.isArray(stored) ? stored.filter(t =>
+            t && typeof t.id === "string" && t.id.startsWith("custom-") &&
+            typeof t.css === "string" && typeof t.name === "string") : [];
+        if (typeof config?.customCss === "string" && config.customCss.trim()) {
+            const id = "custom-legacy";
+            const base = getThemeById(config.defaultTheme);
+            if (!this.customThemes.some(t => t.id === id)) {
+                this.customThemes.push({ id, name: this.i18n.legacyTheme, css: `${base.css}\n${config.customCss}` });
+            }
+            await this.saveThemes(this.customThemes, id);
+        } else {
+            this.updateThemeSetting();
+        }
+    }
+
+    private async saveThemes(themes: WemdTheme[], selected: string) {
+        await this.saveData(THEMES_FILE, themes);
+        this.customThemes = themes;
+        this.updateThemeSetting();
+        await this.settingUtils.setAndSave("defaultTheme", selected);
     }
 
     private getShowMacBar(): boolean {

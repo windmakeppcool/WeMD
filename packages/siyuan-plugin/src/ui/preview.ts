@@ -5,10 +5,10 @@
  */
 import { showMessage } from "siyuan";
 import { convertMarkdownToWechat, wrapHtmlDocument } from "../convert";
-import { builtInThemes } from "../themes";
+import { mountThemeEditor, type ThemeHost } from "./themeEditor";
 import { copyStyledHtml, copyPlainText } from "./clipboard";
 
-export interface PreviewHost {
+export interface PreviewHost extends ThemeHost {
     i18n: Record<string, string>;
     /** 读取当前打开的文档（Markdown 与标题），无文档时返回 null */
     getCurrentDoc: () => Promise<{ markdown: string; title: string } | null>;
@@ -29,15 +29,11 @@ interface PreviewState {
 export function mountPreview(element: Element, host: PreviewHost): () => void {
     const i18n = host.i18n;
 
-    const themeOptions = builtInThemes
-        .map((theme) => `<option value="${theme.id}">${theme.name}</option>`)
-        .join("");
-
     element.innerHTML = `<div class="wemd-panel">
     <div class="block__icons"><span class="block__logo"><svg><use xlink:href="#iconWeMD"></use></svg>${i18n.previewTitle}</span></div>
     <div class="wemd-toolbar">
         <span class="wemd-toolbar__label">${i18n.theme}</span>
-        <select class="b3-select wemd-theme-select">${themeOptions}</select>
+        <select class="b3-select wemd-theme-select" aria-label="${i18n.theme}"></select>
         <label class="wemd-macbar">
             <input type="checkbox" class="b3-switch wemd-macbar-input" />
             <span>${i18n.showMacBar}</span>
@@ -51,6 +47,7 @@ export function mountPreview(element: Element, host: PreviewHost): () => void {
             <svg><use xlink:href="#iconRefresh"></use></svg>${i18n.refresh}
         </button>
     </div>
+    <div class="wemd-theme-editor"></div>
     <div class="wemd-preview wemd-preview--mobile">
         <iframe class="wemd-preview-iframe" sandbox="allow-same-origin"></iframe>
     </div>
@@ -76,7 +73,6 @@ export function mountPreview(element: Element, host: PreviewHost): () => void {
         iframe.parentElement.classList.toggle("wemd-preview--mobile", mobileInput.checked);
     });
 
-    themeSelect.value = host.getDefaultTheme();
     macBarInput.checked = host.getShowMacBar();
 
     let state: PreviewState | null = null;
@@ -116,9 +112,7 @@ export function mountPreview(element: Element, host: PreviewHost): () => void {
         void renderPreview();
     });
 
-    themeSelect.addEventListener("change", () => {
-        void renderPreview();
-    });
+    const syncThemes = mountThemeEditor($(".wemd-theme-editor"), themeSelect, host, renderPreview);
 
     macBarInput.addEventListener("change", () => {
         void renderPreview();
@@ -159,5 +153,8 @@ export function mountPreview(element: Element, host: PreviewHost): () => void {
     });
 
     // Dock 可见时由宿主触发首次渲染；收起时不必转换正文。
-    return () => { void renderPreview(); };
+    return () => {
+        if (themeSelect.value !== host.getDefaultTheme()) syncThemes();
+        void renderPreview();
+    };
 }
