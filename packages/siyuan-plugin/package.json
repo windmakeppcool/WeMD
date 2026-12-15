@@ -1,0 +1,47 @@
+{
+  "name": "siyuan-plugin-wemd",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "使用 Markdown 撰写、一键排版并复制到微信公众号的思源笔记插件（复用 WeMD 核心排版引擎）",
+  "repository": "https://github.com/tenngoxars/WeMD",
+  "homepage": "",
+  "author": "WeMD Team",
+  "license": "MIT",
+  "packageManager": "pnpm@9.0.2",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm run clean && cross-env NODE_ENV=development VITE_SOURCEMAP=inline vite build --watch",
+    "check": "pnpm run check:types",
+    "check:types": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "clean": "node ./scripts/clean.js",
+    "build": "pnpm run clean && pnpm run build:app",
+    "build:app": "cross-env NODE_ENV=production vite build",
+    "make-link": "node --no-warnings ./scripts/make_dev_link.js",
+    "make-link-win": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/elevate.ps1 -scriptPath ./scripts/make_dev_link.js",
+    "make-install": "pnpm run build && node --no-warnings ./scripts/make_install.js",
+    "update-version": "node --no-warnings ./scripts/update_version.js"
+  },
+  "dependencies": {
+    "@wemd/core": "workspace:*",
+    "katex": "^0.16.27"
+  },
+  "devDependencies": {
+    "@types/livereload": "^0.9.5",
+    "@types/node": "^26.4.0",
+    "cross-env": "^10.1.0",
+    "fast-glob": "^3.3.3",
+    "glob": "^13.0.6",
+    "js-yaml": "^5.4.1",
+    "livereload": "^0.9.3",
+    "minimist": "^1.2.8",
+    "sass": "^1.103.1",
+    "siyuan": "1.2.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.2.2",
+    "vite-plugin-static-copy": "^4.1.1",
+    "vite-plugin-zip-pack": "^1.2.4"
+  }
+}

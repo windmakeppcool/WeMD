@@ -3,6 +3,16 @@ import juice from "juice";
 const DATA_TOOL = "WeMD编辑器";
 const SECTION_ID = "wemd";
 
+/**
+ * 将 blockquote 标签替换为 section。
+ *
+ * 微信公众号编辑器的「引用」组件限制单条文字引用不超过 300 字，超限时粘贴会报错。
+ * 主题样式已经由 juice 内联到元素上，因此在样式内联之后替换标签不会改变外观，
+ * 同时避免公众号把内容识别为引用组件。仅改变标签名，保留原有的类名与 style。
+ */
+export const convertBlockquotesToSections = (html: string): string =>
+  html.replace(/<(\/?)blockquote(?=[\s/>])/gi, "<$1section");
+
 const BLOCK_TAGS = [
   "p",
   "h1",

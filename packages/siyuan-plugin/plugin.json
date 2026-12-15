@@ -1,0 +1,49 @@
+{
+  "name": "siyuan-plugin-wemd",
+  "author": "WeMD Team",
+  "url": "https://github.com/tenngoxars/WeMD",
+  "version": "0.1.0",
+  "minAppVersion": "3.0.12",
+  "disabledInPublish": true,
+  "backends": [
+    "windows",
+    "linux",
+    "darwin",
+    "ios",
+    "android",
+    "harmony",
+    "docker"
+  ],
+  "frontends": [
+    "desktop",
+    "mobile",
+    "browser-desktop",
+    "browser-mobile",
+    "desktop-window"
+  ],
+  "displayName": {
+    "default": "WeMD WeChat Layout",
+    "zh-CN": "WeMD 公众号排版"
+  },
+  "description": {
+    "default": "Write in Markdown and copy WeChat-official-account ready HTML with built-in themes",
+    "zh-CN": "用 Markdown 写作，一键排版并复制到微信公众号，内置多款公众号主题"
+  },
+  "icon": "icon.png",
+  "preview": "preview.png",
+  "funding": {
+    "openCollective": "",
+    "patreon": "",
+    "github": "",
+    "custom": ["https://wemd.app"]
+  },
+  "keywords": [
+    "wechat",
+    "微信",
+    "公众号",
+    "markdown",
+    "typesetting",
+    "排版",
+    "wemd"
+  ]
+}
