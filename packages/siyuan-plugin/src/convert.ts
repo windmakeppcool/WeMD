@@ -5,7 +5,11 @@
  * 1. createMarkdownParser 将 Markdown 渲染为 HTML（GFM、表格、公式、代码高亮等）
  * 2. processHtml 借助 juice 把主题 CSS 内联到每个元素，得到微信公众号可保留的样式
  */
-import { createMarkdownParser, processHtml } from "@wemd/core";
+import {
+  convertBlockquotesToSections,
+  createMarkdownParser,
+  processHtml,
+} from "@wemd/core";
 // 公式样式随主题一起内联，避免污染思源全局样式
 import katexCss from "katex/dist/katex.min.css?raw";
 
@@ -48,7 +52,10 @@ export function convertMarkdownToWechat(
   const rawHtml = parser.render(markdown ?? "");
   const css = themeCss ? `${themeCss}\n${katexCss}` : katexCss;
   const styled = processHtml(rawHtml, css, true, true);
-  return { html: convertCheckboxesToEmoji(styled), rawHtml };
+  return {
+    html: convertCheckboxesToEmoji(convertBlockquotesToSections(styled)),
+    rawHtml: convertBlockquotesToSections(rawHtml),
+  };
 }
 
 /**
